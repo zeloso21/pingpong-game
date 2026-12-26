@@ -30,6 +30,7 @@ jobs:
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
           sed -i '0,/<activity/s//<activity android:screenOrientation="sensorLandscape"/' "$M"
+          sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' "$M"
           S=android/app/src/main/res/values/styles.xml
           sed -i '/<style name="AppTheme.NoActionBar"/a\        <item name="android:windowFullscreen">true</item>\n        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>' "$S"
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
