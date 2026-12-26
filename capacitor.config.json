@@ -1,6 +1,6 @@
 {
-  "appId": "com.zeloso21.pingpong",
-  "appName": "탁구 한 판",
+  "appId": "com.zeloso21.pingpong.online",
+  "appName": "탁구 한 판 온라인",
   "webDir": "www",
   "backgroundColor": "#12151c",
   "android": {
