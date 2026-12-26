@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>탁구 한 판</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#12151c;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;user-select:none;-webkit-user-select:none}
+  @font-face{font-family:'NanumMyeongjo';font-weight:400;src:url('assets/NanumMyeongjo-Regular.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:'NanumMyeongjo';font-weight:700;src:url('assets/NanumMyeongjo-Bold.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:'NanumMyeongjo';font-weight:800 900;src:url('assets/NanumMyeongjo-ExtraBold.ttf') format('truetype');font-display:swap}
+  input,button{font-family:inherit}
+  html,body{margin:0;height:100%;overflow:hidden;background:#12151c;font-family:'NanumMyeongjo','Malgun Gothic','Apple SD Gothic Neo',serif;user-select:none;-webkit-user-select:none}
   #score{position:fixed;top:10px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:22px;color:#fff;pointer-events:none;text-shadow:0 2px 6px #000}
   .pl{font-size:20px;opacity:.9;min-width:90px;text-align:center}
   .num{font-size:56px;font-weight:900;min-width:84px;text-align:center}
@@ -259,16 +263,16 @@ const SFX = {
 
 /* ================= 장면 ================= */
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x151a24);
-scene.fog = new THREE.Fog(0x151a24, 9, 18);
+scene.background = new THREE.Color(0x9aa3ad);
+scene.fog = new THREE.Fog(0x9aa3ad, 13, 30);
 const camera = new THREE.PerspectiveCamera(44, innerWidth/innerHeight, 0.1, 60);
 camera.position.set(0, 3.7, 5.3); camera.lookAt(0, -0.25, 0.1);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputEncoding = THREE.sRGBEncoding;
 document.body.insertBefore(renderer.domElement, document.body.firstChild);
-scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3a46, 0.95));
-const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+scene.add(new THREE.HemisphereLight(0xfff4e2, 0x9a7a52, 1.0));
+const sun = new THREE.DirectionalLight(0xfff0d8, 0.9);
 sun.position.set(1.5, 5, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.0006;
 Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4}); scene.add(sun);
 
@@ -276,9 +280,38 @@ const M = (c, r=.7, m=0) => new THREE.MeshStandardMaterial({color:c, roughness:r
 function box(w,h,d,mat,x,y,z){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; scene.add(m); return m; }
 
 // 바닥·벽
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(30,30), M(0x2b221b,.95)); floor.rotation.x=-Math.PI/2; floor.position.y=FLOOR; floor.receiveShadow=true; scene.add(floor);
-const wall = new THREE.Mesh(new THREE.PlaneGeometry(30,8), M(0x2c3550,.95)); wall.position.set(0,FLOOR+4,-7); scene.add(wall);
-const stripe = new THREE.Mesh(new THREE.PlaneGeometry(30,.5), M(0xffd166,.8)); stripe.position.set(0,FLOOR+1.2,-6.99); scene.add(stripe);
+// 체육관 바닥(원목 마루 + 경기 라인), 벽(보호 매트), 천장 조명 느낌의 빛
+const floorTex=(function(){
+  const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d');
+  const pw=64; // 마루판 너비
+  for(let i=0;i<8;i++){ for(let j=0;j<5;j++){ const off=(i%2)*128, x=j*128-off, tone=(Math.sin(i*12.9898+j*78.233)*43758.5453)%1, b=Math.abs(tone);
+    const r=158+b*34, gg=112+b*26, bb=68+b*20; g.fillStyle=`rgb(${r|0},${gg|0},${bb|0})`; g.fillRect(x,i*pw,128,pw);
+    g.strokeStyle='rgba(90,55,25,.35)'; g.lineWidth=2; g.strokeRect(x,i*pw,128,pw);
+    g.strokeStyle='rgba(120,75,35,.12)'; g.lineWidth=1; for(let k=0;k<4;k++){ g.beginPath(); g.moveTo(x+4,i*pw+12+k*13+b*6); g.lineTo(x+124,i*pw+10+k*13); g.stroke(); } } }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(15,15); t.anisotropy=8; t.encoding=THREE.sRGBEncoding; return t;
+})();
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.MeshStandardMaterial({map:floorTex,roughness:.38,metalness:.06})); floor.rotation.x=-Math.PI/2; floor.position.y=FLOOR; floor.receiveShadow=true; scene.add(floor);
+(function(){   // 경기 구역 라인
+  const c=document.createElement('canvas'); c.width=512; c.height=640; const g=c.getContext('2d'); g.clearRect(0,0,512,640);
+  g.strokeStyle='rgba(255,255,255,.85)'; g.lineWidth=10; g.strokeRect(10,10,492,620);
+  g.strokeStyle='rgba(255,209,102,.75)'; g.lineWidth=6; g.strokeRect(46,46,420,548);
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(8.2,10.2), new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:.9}));
+  m.rotation.x=-Math.PI/2; m.position.set(0,FLOOR+.003,0); scene.add(m);
+})();
+const matTex=(function(){
+  const c=document.createElement('canvas'); c.width=512; c.height=128; const g=c.getContext('2d');
+  g.fillStyle='#1f3f7a'; g.fillRect(0,0,512,128); g.strokeStyle='rgba(255,255,255,.18)'; g.lineWidth=3;
+  for(let x=0;x<=512;x+=128){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,128); g.stroke(); }
+  g.fillStyle='rgba(255,255,255,.08)'; g.fillRect(0,0,512,10);
+  const t=new THREE.CanvasTexture(c); t.wrapS=THREE.RepeatWrapping; t.repeat.set(8,1); t.encoding=THREE.sRGBEncoding; return t;
+})();
+[-1,1].forEach(sgn=>{
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(30,8), M(0xe6e0d4,.95)); wall.position.set(0,FLOOR+4,sgn*7); wall.rotation.y=sgn>0?Math.PI:0; scene.add(wall);
+  const mat=new THREE.Mesh(new THREE.PlaneGeometry(30,1.5), new THREE.MeshStandardMaterial({map:matTex,roughness:.8})); mat.position.set(0,FLOOR+.75,sgn*6.99); mat.rotation.y=sgn>0?Math.PI:0; scene.add(mat);
+  const band=new THREE.Mesh(new THREE.PlaneGeometry(30,.12), M(0xffd166,.8)); band.position.set(0,FLOOR+1.56,sgn*6.985); band.rotation.y=sgn>0?Math.PI:0; scene.add(band);
+});
+const spot=new THREE.SpotLight(0xfff6e6,.55,0,Math.PI/3.2,.6,1); spot.position.set(0,6.5,0); spot.target.position.set(0,0,0); scene.add(spot,spot.target);   // 탁구대 위 조명
 
 // 탁구대
 box(W,.04,L, M(0x16408a,.45), 0,-.02,0);
@@ -287,8 +320,8 @@ const lg = M(0x20242c,.6);
 box(W-.2,.06,L-.4, lg, 0,-.07,0);
 
 // 탁구대 위 무늬 + 칸별 점수 (캔버스)
-(function(){
-  const pw=610, ph=1096, c=document.createElement('canvas'); c.width=pw; c.height=ph; const g=c.getContext('2d');
+function paintTable(){
+  const pw=610, ph=1096, c=window.__tc||(window.__tc=document.createElement('canvas')); c.width=pw; c.height=ph; const g=c.getContext('2d');
   g.fillStyle='#1b4d9c'; g.fillRect(0,0,pw,ph);
   const cw=pw/3, ch=ph/6;
   g.strokeStyle='rgba(255,255,255,.22)'; g.lineWidth=2;
@@ -302,13 +335,15 @@ box(W-.2,.06,L-.4, lg, 0,-.07,0);
   for(let side=0; side<2; side++) for(let row=0; row<3; row++) for(let col=0; col<3; col++){
     const v=VAL[row][col];
     const cy = side===0 ? ph/2 + (row+.5)*ch : ph/2 - (row+.5)*ch;
-    g.font = `900 ${v===3?62:v===2?52:44}px sans-serif`; g.fillStyle=colr[v];
+    g.font = `900 ${v===3?62:v===2?52:44}px NanumMyeongjo, serif`; g.fillStyle=colr[v];
     g.fillText(String(v*100), (col+.5)*cw, cy);
   }
   const tex=new THREE.CanvasTexture(c); tex.anisotropy=8; tex.encoding=THREE.sRGBEncoding;
   const top=new THREE.Mesh(new THREE.PlaneGeometry(W,L), new THREE.MeshStandardMaterial({map:tex,roughness:.5}));
+  if(window.__tt){ window.__tt.needsUpdate=true; return; } window.__tt=tex;
   top.rotation.x=-Math.PI/2; top.position.y=.0012; top.receiveShadow=true; scene.add(top);
-})();
+}
+paintTable();
 
 // 네트
 (function(){
@@ -891,13 +926,24 @@ function fitCam(){
 addEventListener('resize',fitCam); fitCam();
 /* ================= 광고판 (탁구대 뒤쪽) ================= */
 const ADS=(function(){
+  const REDRAW=[];
+  const logo=new Image(); logo.src='assets/hana_mark.png'; logo.onload=()=>REDRAW.forEach(f=>f());
   function tex(txt){
     const c=document.createElement('canvas'); c.width=1024; c.height=300; const g=c.getContext('2d');
-    g.fillStyle='#f4f8f7'; g.fillRect(0,0,1024,300);
-    g.fillStyle='#00857d'; g.fillRect(0,0,1024,24); g.fillRect(0,276,1024,24);
-    g.fillStyle='#00857d'; g.font='900 '+(txt.length>5?132:168)+'px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-    g.textAlign='center'; g.textBaseline='middle'; g.fillText(txt,512,152);
-    const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t;
+    const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=4;
+    function draw(){
+      g.fillStyle='#f4f8f7'; g.fillRect(0,0,1024,300);
+      g.fillStyle='#00857d'; g.fillRect(0,0,1024,24); g.fillRect(0,276,1024,24);
+      const fs=txt.length>5?124:150; g.font='900 '+fs+'px NanumMyeongjo, serif'; g.textAlign='left'; g.textBaseline='middle';
+      const tw=g.measureText(txt).width, withLogo=(txt==='하나증권'&&logo.complete&&logo.naturalWidth>0);
+      const lh=150, lw=withLogo?lh*logo.naturalWidth/logo.naturalHeight:0, gap=withLogo?28:0, x0=(1024-(tw+gap+lw))/2;
+      g.fillStyle='#00857d'; g.fillText(txt,x0,154);
+      if(withLogo) g.drawImage(logo,x0+tw+gap,150-lh/2,lw,lh);
+      t.needsUpdate=true;
+    }
+    draw(); REDRAW.push(draw);
+    if(document.fonts&&document.fonts.load) document.fonts.load('900 100px NanumMyeongjo').then(draw);
+    return t;
   }
   function board(txt,x){
     const grp=new THREE.Group();
@@ -1122,6 +1168,7 @@ function guestKeyUp(e){
 addEventListener('blur',()=>{ if(ONLINE.on&&!ONLINE.host&&ONLINE.chg){ ONLINE.chg=0; osend({t:'cu',ax:0,aim:null}); } });
 
 
+if(document.fonts&&document.fonts.load) document.fonts.load('900 60px NanumMyeongjo').then(()=>paintTable());
 applySkin(); checkSkins(); updateSkill(); updateTotal(); showMenu(); loop();
 if(/intro/.test(location.search)) setTimeout(()=>startStage(+(/stage=(\d+)/.exec(location.search)||[0,3])[1]),900);
 if(/help/.test(location.search)) setTimeout(showHelp,900);

@@ -25,7 +25,7 @@ jobs:
           mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - name: 안드로이드 프로젝트 만들기
         run: |
-          mkdir -p www && cp index.html three.min.js www/
+          mkdir -p www && cp index.html three.min.js www/ && cp -r assets www/
           npm install
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
