@@ -976,7 +976,7 @@ const evOn=()=>ONLINE.on&&ONLINE.host;
 
 // 방장: 손님의 입력을 cpu 선수에게 적용
 function hostRecv(m){
-  if(m.t==='in'){ cpu.rdir=m.d|0; }
+  if(m.t==='in'){ cpu.rdir=m.d|0; if(typeof m.x==='number'&&isFinite(m.x)){ const tx=clamp(m.x+(m.d|0)*3.4*.15,-1,1); cpu.x+=(tx-cpu.x)*.6; } }
   else if(m.t==='cd'){ if(cpu.mode==='idle'&&(state==='serve'||state==='rally')){ cpu.mode='charge'; cpu.charge=0; } }
   else if(m.t==='cu'){ if(cpu.mode==='charge'){ cpu.rax=m.ax|0; startStrike(cpu, cpu.charge>.35, null, m.aim||null); } }
   else if(m.t==='tk'){
@@ -1125,21 +1125,21 @@ function guestEv(e){
   else if(k==='fx') fx(0,e[2]);
   else if(k==='fz'){ if(zoneFlash[e[1]]) zoneFlash[e[1]].material.opacity=.8; }
 }
-function applyP(p,a,k,own){
+function applyP(p,a,k,own,ext){
   p.z+=(a[1]-p.z)*k; p.vx=a[2]; p.tw+=(a[3]-p.tw)*k; p.crouch+=(a[4]-p.crouch)*k; p.jh=a[5]; p.tilt+=(a[6]-p.tilt)*k;
-  p.B.x+=(a[7]-p.B.x)*k; p.B.y+=(a[8]-p.B.y)*k; p.B.z+=(a[9]-p.B.z)*k; if(!own) p.x+=(a[0]-p.x)*k;
+  p.B.x+=(a[7]-p.B.x)*k; p.B.y+=(a[8]-p.B.y)*k; p.B.z+=(a[9]-p.B.z)*k; if(!own) p.x+=(clamp(a[0]+a[2]*(ext||0),-1,1)-p.x)*k;
 }
 function tickGuest(dt){
   simTime+=dt;
   const dir=-((K.R()?1:0)-(K.L()?1:0)), sp=ONLINE.chg?2.2:3.4;
   ONLINE.gx=clamp(ONLINE.gx+dir*sp*dt,-1,1); cpu.vx=dir*sp; cpu.x=ONLINE.gx;
   const nowT=performance.now();
-  if(dir!==ONLINE.lastDir||(dir!==0&&nowT-ONLINE.lastSend>150)){ ONLINE.lastDir=dir; ONLINE.lastSend=nowT; osend({t:'in',d:dir}); }
+  if(dir!==ONLINE.lastDir||(dir!==0&&nowT-ONLINE.lastSend>150)){ ONLINE.lastDir=dir; ONLINE.lastSend=nowT; osend({t:'in',d:dir,x:+ONLINE.gx.toFixed(3)}); }
   const S=ONLINE.snap;
   if(S){
     const k=1-Math.exp(-dt*28);
-    applyP(me,S.p[0],k,false); applyP(cpu,S.p[1],k,true);
     const age=Math.min(.12,(nowT-ONLINE.snapAt)/1000);
+    applyP(me,S.p[0],k,false,age+.12); applyP(cpu,S.p[1],k,true);
     const pr=new THREE.Vector3(S.b[0]+S.v[0]*age, S.b[1]+S.v[1]*age+.5*G*age*age, S.b[2]+S.v[2]*age);
     if(pr.distanceTo(ball.pos)>1.2) ball.pos.copy(pr); else ball.pos.lerp(pr,1-Math.exp(-dt*35));
     ball.v.set(S.v[0],S.v[1],S.v[2]); ball.tech=S.tc||null; ball.fire=!!S.fr; ball.bounces=S.bn;
